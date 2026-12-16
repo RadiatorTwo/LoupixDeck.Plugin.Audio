@@ -27,6 +27,7 @@ public sealed class AudioDevicesFolderProvider : FolderProviderBase
     private readonly MixerTileStyle _style;
     private readonly TileSlotPainter _painter;
     private readonly FolderPager _pager;
+    private readonly int? _step;
 
     private IReadOnlyList<DeviceRow>? _rows;
     private string? _rendered;
@@ -51,7 +52,7 @@ public sealed class AudioDevicesFolderProvider : FolderProviderBase
     private sealed record DeviceRow(AudioEndpointInfo Endpoint, string Name, int Percent, bool Muted);
 
     internal AudioDevicesFolderProvider(IAudioService audio, AudioEndpointKind kind, AudioAliasStore aliasStore,
-        AudioVisibilityStore visibility, AudioFolderGrid grid, IPluginHost host, MixerTileStyle style)
+        AudioVisibilityStore visibility, AudioFolderGrid grid, IPluginHost host, MixerTileStyle style, int? step)
     {
         _audio = audio;
         _kind = kind;
@@ -61,6 +62,7 @@ public sealed class AudioDevicesFolderProvider : FolderProviderBase
         _pager = new FolderPager(grid);
         _host = host;
         _style = style;
+        _step = step;
         _painter = new TileSlotPainter(RaiseEntriesChanged);
     }
 
@@ -135,7 +137,7 @@ public sealed class AudioDevicesFolderProvider : FolderProviderBase
             TileSlotSpec spec = new(
                 slot,
                 row.Muted ? PluginColor.FromRgb(0x6E, 0x76, 0x7E) : PluginColor.FromRgb(0xFF, 0xFF, 0xFF),
-                OpensFolder: new AudioDeviceControlFolderProvider(_audio, row.Endpoint, _kind, _aliasStore, _host));
+                OpensFolder: new AudioDeviceControlFolderProvider(_audio, row.Endpoint, _kind, _aliasStore, _host, _step));
 
             entries.Add(_painter.Entry(spec, data, _style,
                 $"{row.Endpoint.Id}|{row.Percent}|{row.Muted}|{row.Endpoint.IsDefault}|{row.Name}", used));

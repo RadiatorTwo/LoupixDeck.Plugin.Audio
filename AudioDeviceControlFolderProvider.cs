@@ -4,17 +4,17 @@ namespace LoupixDeck.Plugin.Audio;
 
 /// <summary>
 /// Sub-folder shown after the user picks a specific audio endpoint. Slot 0 shows
-/// the live volume, slot 1 toggles mute. The first rotary adjusts volume by 2%.
+/// the live volume, slot 1 toggles mute. The first rotary adjusts the
+/// volume by the step of the command that opened the picker, or the one from the settings.
 /// </summary>
 public sealed class AudioDeviceControlFolderProvider : FolderProviderBase
 {
-    private const float StepScalar = 0.02f;
-
     private readonly IAudioService _audio;
     private readonly AudioEndpointInfo _endpoint;
     private readonly AudioEndpointKind _kind;
     private readonly AudioAliasStore _aliasStore;
     private readonly IPluginHost _host;
+    private readonly int? _step;
 
     private IDisposable? _subscription;
     private float _currentVolume;
@@ -23,20 +23,21 @@ public sealed class AudioDeviceControlFolderProvider : FolderProviderBase
     private readonly Dictionary<int, RotaryOverride> _rotaries;
 
     public AudioDeviceControlFolderProvider(IAudioService audio, AudioEndpointInfo endpoint,
-        AudioEndpointKind kind, AudioAliasStore aliasStore, IPluginHost host)
+        AudioEndpointKind kind, AudioAliasStore aliasStore, IPluginHost host, int? step)
     {
         _audio = audio;
         _endpoint = endpoint;
         _kind = kind;
         _aliasStore = aliasStore;
         _host = host;
+        _step = step;
 
         _rotaries = new Dictionary<int, RotaryOverride>
         {
             [0] = new RotaryOverride
             {
-                OnLeft = () => { AdjustVolume(-StepScalar); return Task.CompletedTask; },
-                OnRight = () => { AdjustVolume(+StepScalar); return Task.CompletedTask; },
+                OnLeft = () => { AdjustVolume(-1); return Task.CompletedTask; },
+                OnRight = () => { AdjustVolume(+1); return Task.CompletedTask; },
                 OnPress = () => { ToggleMute(); return Task.CompletedTask; }
             }
         };
@@ -124,8 +125,9 @@ public sealed class AudioDeviceControlFolderProvider : FolderProviderBase
         _audio.GetEndpoints(_kind).Any(e =>
             string.Equals(e.Id, _endpoint.Id, StringComparison.Ordinal) && e.IsDefault);
 
-    private void AdjustVolume(float delta)
+    private void AdjustVolume(int direction)
     {
+        float delta = direction * VolumeStep.Scalar(_host.Settings, _step, VolumeStep.DeviceDefault);
         var next = Math.Clamp(_currentVolume + delta, 0f, 1f);
         Try("set volume", () => _audio.SetVolume(_endpoint.Id, next));
         // Don't optimistically update — the volume notification callback refreshes the UI.

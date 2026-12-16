@@ -72,6 +72,10 @@
   "Horizontal segments": "Segmentos horizontales",
   "Bar color": "Color de las barras",
   "Device Bar Colors": "Colores de barra por dispositivo",
+  "Step size (%)": "Tamaño del paso (%)",
+  "Volume (%)": "Volumen (%)",
+  "Volume change per dial step or button press, for every command without a step size of its own. 0: 2 % for devices, 5 % for applications and the mixer.": "Cambio de volumen por paso del dial o pulsación, para cada comando sin tamaño de paso propio. 0: 2 % para dispositivos, 5 % para aplicaciones y el mezclador.",
+  "Volume change per step. Empty: the step size from the plugin settings.": "Cambio de volumen por paso. Vacío: el tamaño del paso de los ajustes del plugin.",
 
   "Set a short alias to replace the OS device name.": "Define un alias corto que sustituya el nombre del dispositivo del sistema.",
   "Clear the field to forget the alias.": "Vacía el campo para olvidar el alias.",

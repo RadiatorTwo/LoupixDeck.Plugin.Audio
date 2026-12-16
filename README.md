@@ -34,7 +34,7 @@ refreshes every two seconds, so it can lag a default-device change made
 outside the app (from the OS sound settings or `pactl`) by a few seconds, and
 reads "No device" when none is set.
 
-It takes the same five tile parameters as `Audio.OutputDevices` (see below), which
+It takes the same parameters as `Audio.OutputDevices` (see below), which
 set the look of the picker it opens.
 
 `Audio.CycleOutput` — make the next output device the system default, so one
@@ -50,7 +50,7 @@ alias. A device in the list that is not connected is skipped.
 
 `Audio.VolumeUp` / `Audio.VolumeDown` / `Audio.MuteToggle` — act on one
 device, assigned from the command menu (Audio → Output/Input Devices). The
-volume step is editable per assignment.
+**step size** is editable per assignment (see [Step size](#step-size)).
 
 On a touch key the `showState` parameter of `Audio.MuteToggle` picks the look:
 
@@ -95,8 +95,8 @@ Chrome") come from the executable. On Linux the name comes from the
 application's `.desktop` file and the icon from the hicolor icon theme or
 `/usr/share/pixmaps`, Flatpak exports included; only PNG icons are read, so an
 application that ships only an SVG icon shows a speaker, as does one without
-an icon. The command has two parameters, so every assignment
-can look different (five parameters):
+an icon. The command has parameters for the look, so every assignment
+can look different (five parameters), plus a step size:
 
 - `layout` — `Top` (icon above level and name, the default), `Left` (icon on the
   left, name over two lines), `Background` (faded icon behind a large level) or
@@ -120,12 +120,16 @@ can look different (five parameters):
   it breaks the name over two lines. Scrolling redraws the folder about ten times a
   second for as long as a name is running.
 
+- **step size** — how far the dial moves the selected application, whichever one
+  that is. Empty uses the plugin setting.
+
 An assignment saved before these parameters existed uses the defaults (transparent
 background, outlined text, everything scrolls); untick the two options for a solid
 tile without outline.
 
 `Audio.OutputDevices` and `Audio.InputDevices` open the device list with the same
-tiles and take the same five parameters. A tile shows the device's icon (speaker,
+tiles and take the same parameters; the step size applies to the dial in a
+device's volume controls. A tile shows the device's icon (speaker,
 or microphone for inputs), its volume and its name; the default device is named in
 bold, white type (no selection frame), and a muted device is greyed out and struck through. Tapping a tile
 opens that device's volume, mute and default controls. The levels follow the
@@ -174,8 +178,21 @@ a press while the sound is still running stops it instead.
 regardless of the **stop on second press** setting and affects only the
 plugin's own playback, not the audio of other applications.
 
+### Step size
+
+How far one dial step or button press moves a volume, in percent. A step size set
+on the command wins, then the **step size** in the plugin settings, then the
+built-in one: 2 % for devices, 5 % for applications and the mixer.
+
+Older versions stored the step with every assignment, pre-filled with the built-in
+value. Such an assignment (`Audio.Volume(@default,2)`) follows the plugin setting;
+one with any other number keeps it. To pin a command to exactly the built-in
+value, enter it in the command's step size field.
+
 ## Settings
 
+- **Step size (%)** — the step of every volume command, the mixer and the device
+  folders that have none of their own. 0 (the default) keeps the built-in steps.
 - **Sound folder** — folder scanned for `.wav`, `.mp3`, `.flac`, `.m4a` and
   `.aiff` files (`.ogg` on Linux only — Windows and macOS have no Vorbis decoder).
 - **Stop on second press** — off by default. When on, pressing a sound button

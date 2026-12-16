@@ -20,10 +20,10 @@ Diese Ordner liegen lokal und enthalten alles, was zum Verständnis und zur Entw
 - **Assembly-/Ordnername:** `LoupixDeck.Plugin.Audio` (Konvention: `LoupixDeck.Plugin.<Name>`)
 - **Namespace:** `LoupixDeck.Plugin.Audio`
 - **Plugin-Klasse:** `AudioPlugin` erbt von `LoupixPlugin`
-- **Manifest:** `plugin.json` (id = `audio`, sdkVersion = `1.37`, entryAssembly = `LoupixDeck.Plugin.Audio.dll`)
+- **Manifest:** `plugin.json` (id = `audio`, sdkVersion = `1.39`, entryAssembly = `LoupixDeck.Plugin.Audio.dll`)
 - **Übersetzungen:** `strings.de.json` und `strings.es.json` neben `plugin.json`, per csproj ins Output kopiert (siehe unten).
 - **Target Framework:** `net9.0`
-- **SDK-Paket:** `LoupixDeck.PluginSdk` 1.37.0 von nuget.org, mit `<ExcludeAssets>runtime</ExcludeAssets>` — der Host stellt die SDK-DLL bereit, nie mit ausliefern.
+- **SDK-Paket:** `LoupixDeck.PluginSdk` 1.39.0 von nuget.org, mit `<ExcludeAssets>runtime</ExcludeAssets>` — der Host stellt die SDK-DLL bereit, nie mit ausliefern.
 - **NAudio:** das Meta-Paket `NAudio` bleibt, weil `AudioFileReader` in `NAudio.dll` steckt und
   `NAudio.WinMM` braucht (ACM für komprimierte WAVs). `NAudio.Asio` und `NAudio.Midi` referenziert
   nichts; sie sind per `ExcludeAssets="all"` aus dem Release genommen.
@@ -86,6 +86,16 @@ Jeder Command implementiert `IPluginCommand`:
 - `Execute(CommandContext ctx)` — gibt `Task` zurück, läuft im Background-Thread, MUSS `try/catch` umschließen, darf nicht blockieren.
 
 Für dynamisch beschriftete Buttons zusätzlich `IDisplayCommand` implementieren. Für Touchscreen-Ordner `IFolderProvider`. Für Settings-UI `IPluginSettingsPage`.
+
+## Schrittweite und Formular-Parameter
+
+`VolumeStep.cs` löst die Schrittweite auf: Wert am Befehl, dann Einstellung `volume.step`
+(0 = nicht gesetzt), dann der eingebaute Wert (Geräte 2 %, Apps und Mixer 5 %). Jeder Befehl, der
+einen Wert schrittweise ändert, geht darüber. Schrittweite und Zielpegel sind Formular-Parameter
+(`IParameterFormCommand`, SDK 1.39), immer als letzter Parameter `options`. Davor stand dort eine
+nackte Zahl, die weiter gelesen wird; gleicht sie dem früher vorbelegten Standard, gilt sie als nicht
+gewählt. Die Aussehen-Parameter der Ordner bleiben einzeln, weil gespeicherte Belegungen sie nach
+Position tragen. Formulartexte übersetzt der Host nicht, also `CommandOptions.Tr`.
 
 ## Wichtige Regeln
 

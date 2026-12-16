@@ -10,7 +10,7 @@ namespace LoupixDeck.Plugin.Audio;
 /// event that never arrived.
 /// </summary>
 internal sealed class AudioCurrentOutputCommand(
-    IAudioService audio, AudioAliasStore aliasStore, AudioVisibilityStore visibility) : IDisplayCommand
+    IAudioService audio, AudioAliasStore aliasStore, AudioVisibilityStore visibility) : IDisplayCommand, IParameterFormCommand
 {
     /// <summary>Shown when no output endpoint is currently the default (or none exist).</summary>
     private const string NoDeviceLabel = "No device";
@@ -91,12 +91,14 @@ internal sealed class AudioCurrentOutputCommand(
         return NoDeviceLabel;
     }
 
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeStep.Form(request, legacyDefault: null);
+
     public Task Execute(CommandContext ctx)
     {
         AudioFolderGrid grid = FolderGridResolver.Resolve(ctx.Host);
         MixerTileStyle style = MixerTileStyle.FromParameters(ctx.Parameters);
         ctx.Host.OpenFolder(new AudioDevicesFolderProvider(audio, AudioEndpointKind.Render, aliasStore, visibility, grid, ctx.Host,
-            style));
+            style, MixerTileStyle.FolderStep(ctx.Parameters)));
         return Task.CompletedTask;
     }
 }

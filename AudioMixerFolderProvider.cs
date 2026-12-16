@@ -16,7 +16,6 @@ namespace LoupixDeck.Plugin.Audio;
 public sealed class AudioMixerFolderProvider : FolderProviderBase
 {
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(750);
-    private const float StepScalar = 0.05f;
 
     private readonly IAudioService _audio;
     private readonly AudioFolderGrid _grid;
@@ -26,6 +25,7 @@ public sealed class AudioMixerFolderProvider : FolderProviderBase
     private readonly TileSlotPainter _painter;
     private readonly Dictionary<int, RotaryOverride> _rotaries;
     private readonly FolderPager _pager;
+    private readonly int? _step;
 
     private IReadOnlyList<AudioSessionInfo> _sessions = [];
     private string? _selectedAppId;
@@ -40,7 +40,7 @@ public sealed class AudioMixerFolderProvider : FolderProviderBase
     private int _reloading;
 
     internal AudioMixerFolderProvider(IAudioService audio, AudioFolderGrid grid, IPluginHost host,
-        MixerTileStyle style, AppIdentityCache identity)
+        MixerTileStyle style, AppIdentityCache identity, int? step)
     {
         _audio = audio;
         _grid = grid;
@@ -48,13 +48,14 @@ public sealed class AudioMixerFolderProvider : FolderProviderBase
         _host = host;
         _style = style;
         _identity = identity;
+        _step = step;
         _painter = new TileSlotPainter(RaiseEntriesChanged);
         _rotaries = new Dictionary<int, RotaryOverride>
         {
             [0] = new RotaryOverride
             {
-                OnLeft = () => { Adjust(-StepScalar); return Task.CompletedTask; },
-                OnRight = () => { Adjust(+StepScalar); return Task.CompletedTask; },
+                OnLeft = () => { Adjust(-1); return Task.CompletedTask; },
+                OnRight = () => { Adjust(+1); return Task.CompletedTask; },
                 OnPress = () => { ToggleMute(); return Task.CompletedTask; }
             }
         };
@@ -246,8 +247,10 @@ public sealed class AudioMixerFolderProvider : FolderProviderBase
         return builder.ToString();
     }
 
-    private void Adjust(float delta) => Change("adjust", appId =>
+    /// <summary>Moves the selected app by one step: the command's own, or the one from the settings.</summary>
+    private void Adjust(int direction) => Change("adjust", appId =>
     {
+        float delta = direction * VolumeStep.Scalar(_host.Settings, _step, VolumeStep.AppDefault);
         float? current = _audio.GetSessionVolume(null, appId);
         if (current != null)
             _audio.SetSessionVolume(null, appId, Math.Clamp(current.Value + delta, 0f, 1f));

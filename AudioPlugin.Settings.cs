@@ -32,6 +32,24 @@ public sealed partial class AudioPlugin
         {
             new()
             {
+                Key = "__heading_volume",
+                Label = "Volume Control",
+                Kind = PluginSettingKind.Heading,
+                DefaultValue = string.Empty
+            },
+            new()
+            {
+                Key = VolumeStep.SettingKey,
+                Label = "Step size (%)",
+                Kind = PluginSettingKind.Number,
+                Description = "Volume change per dial step or button press, for every command without a step "
+                              + "size of its own. 0: 2 % for devices, 5 % for applications and the mixer.",
+                // Not the built-in step: the host writes every field on save, which would pin the
+                // applications to the devices' step.
+                DefaultValue = 0L
+            },
+            new()
+            {
                 Key = "__heading_strip",
                 Label = "Side-Strip Volume Bars",
                 Kind = PluginSettingKind.Heading,
