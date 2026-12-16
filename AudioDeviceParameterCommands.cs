@@ -1,4 +1,3 @@
-using System.Globalization;
 using LoupixDeck.PluginSdk;
 
 namespace LoupixDeck.Plugin.Audio;
@@ -6,11 +5,6 @@ namespace LoupixDeck.Plugin.Audio;
 internal static class AudioDeviceParameter
 {
     public const string DeviceIdName = "deviceId";
-    public const string StepName = "step";
-
-    /// <summary>Default volume step in percent, pre-filled into the command's settings
-    /// flyout (SDK 1.17 command-defined parameter defaults). 2% matches the former fixed step.</summary>
-    public const int DefaultStepPercent = 2;
 
     /// <summary>Reserved endpoint id resolved to the current default render device at execution
     /// time. A binding that carries it keeps meaning the right thing after the user switches
@@ -108,62 +102,16 @@ internal static class AudioDeviceParameter
     /// <summary>True when the bound id is a default-device sentinel rather than an endpoint.</summary>
     public static bool IsDefaultSentinel(string? id) => SentinelKind(id) != null;
 
-    /// <summary>Resolves the configured volume step (parameter index 1, in percent) as a
-    /// 0..1 scalar, falling back to <see cref="DefaultStepPercent"/> when absent/invalid.</summary>
-    public static float ResolveStepScalar(CommandContext ctx)
-    {
-        var p = ctx.Parameters;
-        var percent = DefaultStepPercent;
-        if (p != null && p.Length > 1 &&
-            int.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed != 0)
-        {
-            percent = Math.Abs(parsed);
-        }
-
-        return percent / 100f;
-    }
-
     public static IReadOnlyList<CommandParameter> DeviceIdParameters { get; } =
         [new CommandParameter(DeviceIdName, typeof(string))];
 
-    /// <summary>Device id (menu-provided target) plus a configurable, pre-filled step. Used by
-    /// the volume up/down commands so the step size is editable per assignment.</summary>
+    /// <summary>Device id (menu-provided target) plus the step, editable per assignment.</summary>
     public static IReadOnlyList<CommandParameter> VolumeStepParameters { get; } =
-    [
-        new CommandParameter(DeviceIdName, typeof(string)),
-        new CommandParameter(StepName, typeof(int))
-        {
-            DefaultValue = DefaultStepPercent.ToString(CultureInfo.InvariantCulture)
-        }
-    ];
-
-    public const string PercentName = "percent";
-
-    /// <summary>Default target level for the set-to-percent command, pre-filled in the flyout.</summary>
-    public const int DefaultPercent = 50;
+        [new CommandParameter(DeviceIdName, typeof(string)), VolumeStep.Parameter];
 
     /// <summary>Device id plus an absolute target level in percent.</summary>
     public static IReadOnlyList<CommandParameter> VolumePercentParameters { get; } =
-    [
-        new CommandParameter(DeviceIdName, typeof(string)),
-        new CommandParameter(PercentName, typeof(int))
-        {
-            DefaultValue = DefaultPercent.ToString(CultureInfo.InvariantCulture)
-        }
-    ];
-
-    /// <summary>Resolves the absolute target level (parameter index 1, percent) as a 0..1 scalar.</summary>
-    public static float ResolvePercentScalar(CommandContext ctx)
-    {
-        string[]? p = ctx.Parameters;
-        int percent = DefaultPercent;
-        if (p != null && p.Length > 1 &&
-            int.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
-        {
-            percent = Math.Clamp(parsed, 0, 100);
-        }
-        return percent / 100f;
-    }
+        [new CommandParameter(DeviceIdName, typeof(string)), VolumeLevel.Parameter];
 
     public const string MutedName = "muted";
 
@@ -225,7 +173,7 @@ internal static class AudioDeviceParameter
     }
 }
 
-internal sealed class AudioVolumeUpCommand(IAudioService audio) : IPluginCommand
+internal sealed class AudioVolumeUpCommand(IAudioService audio) : IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -236,23 +184,25 @@ internal sealed class AudioVolumeUpCommand(IAudioService audio) : IPluginCommand
         ButtonLayout = AudioButtonLayouts.IconWithCaption(AudioButtonLayouts.VolumeUp, "Volume +"),
         Description = "Raise the device volume",
         HiddenFromMenu = true,
-        ParameterTemplate = "({deviceId},{step})",
+        ParameterTemplate = "({deviceId},{options})",
         Parameters = AudioDeviceParameter.VolumeStepParameters
     };
 
     public ButtonTargets SupportedTargets => ButtonTargets.RotaryEncoder | ButtonTargets.SimpleButton | ButtonTargets.TouchButton;
 
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeStep.Form(request, VolumeStep.DeviceDefault);
+
     public Task Execute(CommandContext ctx) => AudioDeviceParameter.Guard(ctx, Descriptor.CommandName, () =>
     {
         var id = AudioDeviceParameter.ResolveDeviceId(ctx, audio);
         if (id == null) return;
-        var next = Math.Clamp(audio.GetVolume(id) + AudioDeviceParameter.ResolveStepScalar(ctx), 0f, 1f);
+        var next = Math.Clamp(audio.GetVolume(id) + VolumeStep.Of(ctx, VolumeStep.DeviceDefault), 0f, 1f);
         audio.SetVolume(id, next);
         AudioDeviceParameter.ShowOverlay(ctx, AudioDeviceParameter.FormatVolume(next));
     });
 }
 
-internal sealed class AudioVolumeDownCommand(IAudioService audio) : IPluginCommand
+internal sealed class AudioVolumeDownCommand(IAudioService audio) : IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -263,17 +213,19 @@ internal sealed class AudioVolumeDownCommand(IAudioService audio) : IPluginComma
         ButtonLayout = AudioButtonLayouts.IconWithCaption(AudioButtonLayouts.VolumeDown, "Volume -"),
         Description = "Lower the device volume",
         HiddenFromMenu = true,
-        ParameterTemplate = "({deviceId},{step})",
+        ParameterTemplate = "({deviceId},{options})",
         Parameters = AudioDeviceParameter.VolumeStepParameters
     };
 
     public ButtonTargets SupportedTargets => ButtonTargets.RotaryEncoder | ButtonTargets.SimpleButton | ButtonTargets.TouchButton;
 
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeStep.Form(request, VolumeStep.DeviceDefault);
+
     public Task Execute(CommandContext ctx) => AudioDeviceParameter.Guard(ctx, Descriptor.CommandName, () =>
     {
         var id = AudioDeviceParameter.ResolveDeviceId(ctx, audio);
         if (id == null) return;
-        var next = Math.Clamp(audio.GetVolume(id) - AudioDeviceParameter.ResolveStepScalar(ctx), 0f, 1f);
+        var next = Math.Clamp(audio.GetVolume(id) - VolumeStep.Of(ctx, VolumeStep.DeviceDefault), 0f, 1f);
         audio.SetVolume(id, next);
         AudioDeviceParameter.ShowOverlay(ctx, AudioDeviceParameter.FormatVolume(next));
     });
@@ -422,7 +374,7 @@ internal sealed class AudioSetMuteCommand(IAudioService audio) : IPluginCommand
         AudioDeviceParameter.SetMute(ctx, audio, Descriptor.CommandName, AudioDeviceParameter.ResolveMuted(ctx));
 }
 
-internal sealed class AudioSetVolumeCommand(IAudioService audio) : IPluginCommand
+internal sealed class AudioSetVolumeCommand(IAudioService audio) : IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -433,19 +385,21 @@ internal sealed class AudioSetVolumeCommand(IAudioService audio) : IPluginComman
         ButtonLayout = AudioButtonLayouts.IconWithCaption(AudioButtonLayouts.VolumeSet, "Set Volume"),
         Description = "Set the device volume to a fixed level",
         HiddenFromMenu = true,
-        ParameterTemplate = "({deviceId},{percent})",
+        ParameterTemplate = "({deviceId},{options})",
         Parameters = AudioDeviceParameter.VolumePercentParameters
     };
 
     public ButtonTargets SupportedTargets =>
         ButtonTargets.RotaryEncoder | ButtonTargets.SimpleButton | ButtonTargets.TouchButton;
 
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeLevel.Form(request);
+
     public Task Execute(CommandContext ctx) => AudioDeviceParameter.Guard(ctx, Descriptor.CommandName, () =>
     {
         string? id = AudioDeviceParameter.ResolveDeviceId(ctx, audio);
         if (id == null) return;
 
-        float target = AudioDeviceParameter.ResolvePercentScalar(ctx);
+        float target = VolumeLevel.Scalar(ctx);
         audio.SetVolume(id, target);
         AudioDeviceParameter.ShowOverlay(ctx, AudioDeviceParameter.FormatVolume(target));
     });

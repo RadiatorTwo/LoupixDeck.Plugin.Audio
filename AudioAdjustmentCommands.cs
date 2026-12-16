@@ -12,7 +12,7 @@ namespace LoupixDeck.Plugin.Audio;
 /// instead of resolving the endpoint from the bound command a second time.
 /// </para>
 /// </summary>
-internal sealed class AudioVolumeCommand(IAudioService audio) : IAdjustmentCommand
+internal sealed class AudioVolumeCommand(IAudioService audio) : IAdjustmentCommand, IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -22,11 +22,13 @@ internal sealed class AudioVolumeCommand(IAudioService audio) : IAdjustmentComma
         Icon = "\U000F057E",
         Description = "Turn to change the device volume, press to mute",
         HiddenFromMenu = true,
-        ParameterTemplate = "({deviceId},{step})",
+        ParameterTemplate = "({deviceId},{options})",
         Parameters = AudioDeviceParameter.VolumeStepParameters
     };
 
     public ButtonTargets SupportedTargets => ButtonTargets.RotaryEncoder;
+
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeStep.Form(request, VolumeStep.DeviceDefault);
 
     public Task ApplyAdjustment(CommandContext ctx, int ticks) => AudioDeviceParameter.Guard(ctx, Descriptor.CommandName, () =>
     {
@@ -35,7 +37,7 @@ internal sealed class AudioVolumeCommand(IAudioService audio) : IAdjustmentComma
 
         // ticks carries the sign and the count, so one call covers a fast turn that the old
         // per-detent commands would have run several times.
-        float next = Math.Clamp(audio.GetVolume(id) + (ticks * AudioDeviceParameter.ResolveStepScalar(ctx)), 0f, 1f);
+        float next = Math.Clamp(audio.GetVolume(id) + (ticks * VolumeStep.Of(ctx, VolumeStep.DeviceDefault)), 0f, 1f);
         audio.SetVolume(id, next);
         AudioDeviceParameter.ShowOverlay(ctx, AudioDeviceParameter.FormatVolume(next));
     });
@@ -81,7 +83,7 @@ internal sealed class AudioVolumeCommand(IAudioService audio) : IAdjustmentComma
 /// counterpart of <see cref="AudioVolumeCommand"/> for the per-app dial, replacing
 /// <c>Audio.AppVolumeUp</c> / <c>Audio.AppVolumeDown</c> / <c>Audio.AppMuteToggle</c>.
 /// </summary>
-internal sealed class AudioAppVolumeCommand(IAudioService audio, AppIdentityCache identity) : IAdjustmentCommand
+internal sealed class AudioAppVolumeCommand(IAudioService audio, AppIdentityCache identity) : IAdjustmentCommand, IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -91,18 +93,20 @@ internal sealed class AudioAppVolumeCommand(IAudioService audio, AppIdentityCach
         Icon = "\U000F057E",
         Description = "Turn to change one application's volume, press to mute",
         HiddenFromMenu = true,
-        ParameterTemplate = "({appId},{step})",
+        ParameterTemplate = "({appId},{options})",
         Parameters = AudioAppParameter.StepParameters
     };
 
     public ButtonTargets SupportedTargets => ButtonTargets.RotaryEncoder;
+
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeStep.Form(request, VolumeStep.AppDefault);
 
     public Task ApplyAdjustment(CommandContext ctx, int ticks) => AudioDeviceParameter.Guard(ctx, Descriptor.CommandName, () =>
     {
         AudioSessionInfo? session = AudioAppParameter.ResolveSessionOrReport(ctx, audio);
         if (session == null) return;
 
-        float step = AudioAppParameter.ResolveStepScalar(ctx);
+        float step = VolumeStep.Of(ctx, VolumeStep.AppDefault);
         float next = Math.Clamp(session.Volume + (ticks * step), 0f, 1f);
         audio.SetSessionVolume(null, session.AppId, next);
         AudioDeviceParameter.ShowOverlay(ctx, $"{AudioAppParameter.NameOf(ctx, session, identity)} {AudioDeviceParameter.FormatVolume(next)}");

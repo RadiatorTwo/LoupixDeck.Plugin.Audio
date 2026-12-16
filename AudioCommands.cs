@@ -7,7 +7,7 @@ namespace LoupixDeck.Plugin.Audio;
 /// former built-in command.
 /// </summary>
 internal sealed class AudioOutputFolderCommand(IAudioService audio, AudioAliasStore aliasStore,
-    AudioVisibilityStore visibility) : IPluginCommand
+    AudioVisibilityStore visibility) : IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -24,18 +24,21 @@ internal sealed class AudioOutputFolderCommand(IAudioService audio, AudioAliasSt
 
     public ButtonTargets SupportedTargets => ButtonTargets.TouchButton;
 
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeStep.Form(request, legacyDefault: null);
+
     public Task Execute(CommandContext ctx)
     {
         AudioFolderGrid grid = FolderGridResolver.Resolve(ctx.Host);
         MixerTileStyle style = MixerTileStyle.FromParameters(ctx.Parameters);
-        ctx.Host.OpenFolder(new AudioDevicesFolderProvider(audio, AudioEndpointKind.Render, aliasStore, visibility, grid, ctx.Host, style));
+        ctx.Host.OpenFolder(new AudioDevicesFolderProvider(audio, AudioEndpointKind.Render, aliasStore, visibility, grid, ctx.Host, style,
+            MixerTileStyle.FolderStep(ctx.Parameters)));
         return Task.CompletedTask;
     }
 }
 
 /// <summary>Opens the audio input-device folder.</summary>
 internal sealed class AudioInputFolderCommand(IAudioService audio, AudioAliasStore aliasStore,
-    AudioVisibilityStore visibility) : IPluginCommand
+    AudioVisibilityStore visibility) : IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -52,17 +55,20 @@ internal sealed class AudioInputFolderCommand(IAudioService audio, AudioAliasSto
 
     public ButtonTargets SupportedTargets => ButtonTargets.TouchButton;
 
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeStep.Form(request, legacyDefault: null);
+
     public Task Execute(CommandContext ctx)
     {
         AudioFolderGrid grid = FolderGridResolver.Resolve(ctx.Host);
         MixerTileStyle style = MixerTileStyle.FromParameters(ctx.Parameters);
-        ctx.Host.OpenFolder(new AudioDevicesFolderProvider(audio, AudioEndpointKind.Capture, aliasStore, visibility, grid, ctx.Host, style));
+        ctx.Host.OpenFolder(new AudioDevicesFolderProvider(audio, AudioEndpointKind.Capture, aliasStore, visibility, grid, ctx.Host, style,
+            MixerTileStyle.FolderStep(ctx.Parameters)));
         return Task.CompletedTask;
     }
 }
 
 /// <summary>Opens the per-application mixer folder.</summary>
-internal sealed class AudioMixerFolderCommand(IAudioService audio, AppIdentityCache identity) : IPluginCommand
+internal sealed class AudioMixerFolderCommand(IAudioService audio, AppIdentityCache identity) : IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -79,11 +85,14 @@ internal sealed class AudioMixerFolderCommand(IAudioService audio, AppIdentityCa
 
     public ButtonTargets SupportedTargets => ButtonTargets.SimpleButton | ButtonTargets.TouchButton;
 
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeStep.Form(request, legacyDefault: null);
+
     public Task Execute(CommandContext ctx)
     {
         AudioFolderGrid grid = FolderGridResolver.Resolve(ctx.Host);
         MixerTileStyle style = MixerTileStyle.FromParameters(ctx.Parameters);
-        ctx.Host.OpenFolder(new AudioMixerFolderProvider(audio, grid, ctx.Host, style, identity));
+        ctx.Host.OpenFolder(new AudioMixerFolderProvider(audio, grid, ctx.Host, style, identity,
+            MixerTileStyle.FolderStep(ctx.Parameters)));
         return Task.CompletedTask;
     }
 }

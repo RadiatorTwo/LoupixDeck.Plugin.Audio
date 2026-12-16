@@ -29,7 +29,7 @@ public sealed partial class AudioPlugin
             Parameters = new Dictionary<string, string>
             {
                 [AudioDeviceParameter.DeviceIdName] = $"{{{AudioDeviceParameter.DeviceIdName}}}",
-                [AudioDeviceParameter.StepName] = $"{{{AudioDeviceParameter.StepName}}}",
+                [CommandOptions.ParameterName] = $"{{{CommandOptions.ParameterName}}}",
             },
         };
 
@@ -49,7 +49,7 @@ public sealed partial class AudioPlugin
             Parameters = new Dictionary<string, string>
             {
                 [AudioAppParameter.AppIdName] = $"{{{AudioAppParameter.AppIdName}}}",
-                [AudioAppParameter.StepName] = $"{{{AudioAppParameter.StepName}}}",
+                [CommandOptions.ParameterName] = $"{{{CommandOptions.ParameterName}}}",
             },
         };
     }

@@ -72,6 +72,10 @@
   "Horizontal segments": "Horizontale Segmente",
   "Bar color": "Balkenfarbe",
   "Device Bar Colors": "Balkenfarben je Gerät",
+  "Step size (%)": "Schrittweite (%)",
+  "Volume (%)": "Lautstärke (%)",
+  "Volume change per dial step or button press, for every command without a step size of its own. 0: 2 % for devices, 5 % for applications and the mixer.": "Lautstärkeänderung pro Reglerschritt oder Tastendruck, für jeden Befehl ohne eigene Schrittweite. 0: 2 % für Geräte, 5 % für Anwendungen und den Mixer.",
+  "Volume change per step. Empty: the step size from the plugin settings.": "Lautstärkeänderung pro Schritt. Leer: die Schrittweite aus den Plugin-Einstellungen.",
 
   "Set a short alias to replace the OS device name.": "Einen kurzen Alias setzen, der den Gerätenamen des Systems ersetzt.",
   "Clear the field to forget the alias.": "Das Feld leeren, um den Alias zu verwerfen.",

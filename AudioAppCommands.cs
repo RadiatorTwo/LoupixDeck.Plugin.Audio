@@ -1,4 +1,3 @@
-using System.Globalization;
 using LoupixDeck.PluginSdk;
 
 namespace LoupixDeck.Plugin.Audio;
@@ -6,32 +5,15 @@ namespace LoupixDeck.Plugin.Audio;
 internal static class AudioAppParameter
 {
     public const string AppIdName = "appId";
-    public const string StepName = "step";
-    public const string PercentName = "percent";
 
     /// <summary>Reserved AppId resolved to the foreground window's process at execution time.</summary>
     public const string ForegroundAppId = "@foreground";
 
-    public const int DefaultStepPercent = 5;
-    public const int DefaultPercent = 50;
-
     public static IReadOnlyList<CommandParameter> StepParameters { get; } =
-    [
-        new CommandParameter(AppIdName, typeof(string)),
-        new CommandParameter(StepName, typeof(int))
-        {
-            DefaultValue = DefaultStepPercent.ToString(CultureInfo.InvariantCulture)
-        }
-    ];
+        [new CommandParameter(AppIdName, typeof(string)), VolumeStep.Parameter];
 
     public static IReadOnlyList<CommandParameter> PercentParameters { get; } =
-    [
-        new CommandParameter(AppIdName, typeof(string)),
-        new CommandParameter(PercentName, typeof(int))
-        {
-            DefaultValue = DefaultPercent.ToString(CultureInfo.InvariantCulture)
-        }
-    ];
+        [new CommandParameter(AppIdName, typeof(string)), VolumeLevel.Parameter];
 
     public static IReadOnlyList<CommandParameter> AppIdParameters { get; } =
         [new CommandParameter(AppIdName, typeof(string))];
@@ -120,31 +102,9 @@ internal static class AudioAppParameter
             audio.SetSessionMute(null, session.AppId, muted);
             AudioDeviceParameter.ShowOverlay(ctx, muted ? "🔇" : $"🔊 {NameOf(ctx, session, identity)}");
         });
-
-    /// <summary>
-    /// The step (parameter index 1, percent) as a 0..1 scalar. A missing, unreadable or zero step
-    /// falls back to <see cref="DefaultStepPercent"/>, as the device commands do: a step of 0 would
-    /// make the command do nothing, which is never what the binding meant.
-    /// </summary>
-    public static float ResolveStepScalar(CommandContext ctx)
-    {
-        int percent = Math.Abs(ResolveInt(ctx, DefaultStepPercent));
-        return (percent == 0 ? DefaultStepPercent : percent) / 100f;
-    }
-
-    public static int ResolveInt(CommandContext ctx, int fallback)
-    {
-        string[]? p = ctx.Parameters;
-        if (p != null && p.Length > 1 &&
-            int.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
-        {
-            return parsed;
-        }
-        return fallback;
-    }
 }
 
-internal sealed class AudioAppVolumeUpCommand(IAudioService audio, AppIdentityCache identity) : IPluginCommand
+internal sealed class AudioAppVolumeUpCommand(IAudioService audio, AppIdentityCache identity) : IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -155,26 +115,28 @@ internal sealed class AudioAppVolumeUpCommand(IAudioService audio, AppIdentityCa
         ButtonLayout = AudioButtonLayouts.IconWithCaption(AudioButtonLayouts.VolumeUp, "App Volume +"),
         Description = "Raise the volume of one application",
         HiddenFromMenu = true,
-        ParameterTemplate = "({appId},{step})",
+        ParameterTemplate = "({appId},{options})",
         Parameters = AudioAppParameter.StepParameters
     };
 
     public ButtonTargets SupportedTargets =>
         ButtonTargets.RotaryEncoder | ButtonTargets.SimpleButton | ButtonTargets.TouchButton;
 
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeStep.Form(request, VolumeStep.AppDefault);
+
     public Task Execute(CommandContext ctx) => AudioDeviceParameter.Guard(ctx, Descriptor.CommandName, () =>
     {
         AudioSessionInfo? session = AudioAppParameter.ResolveSessionOrReport(ctx, audio);
         if (session == null) return;
 
-        float step = AudioAppParameter.ResolveStepScalar(ctx);
+        float step = VolumeStep.Of(ctx, VolumeStep.AppDefault);
         float next = Math.Clamp(session.Volume + step, 0f, 1f);
         audio.SetSessionVolume(null, session.AppId, next);
         AudioDeviceParameter.ShowOverlay(ctx, $"{AudioAppParameter.NameOf(ctx, session, identity)} {AudioDeviceParameter.FormatVolume(next)}");
     });
 }
 
-internal sealed class AudioAppVolumeDownCommand(IAudioService audio, AppIdentityCache identity) : IPluginCommand
+internal sealed class AudioAppVolumeDownCommand(IAudioService audio, AppIdentityCache identity) : IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -185,19 +147,21 @@ internal sealed class AudioAppVolumeDownCommand(IAudioService audio, AppIdentity
         ButtonLayout = AudioButtonLayouts.IconWithCaption(AudioButtonLayouts.VolumeDown, "App Volume -"),
         Description = "Lower the volume of one application",
         HiddenFromMenu = true,
-        ParameterTemplate = "({appId},{step})",
+        ParameterTemplate = "({appId},{options})",
         Parameters = AudioAppParameter.StepParameters
     };
 
     public ButtonTargets SupportedTargets =>
         ButtonTargets.RotaryEncoder | ButtonTargets.SimpleButton | ButtonTargets.TouchButton;
 
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeStep.Form(request, VolumeStep.AppDefault);
+
     public Task Execute(CommandContext ctx) => AudioDeviceParameter.Guard(ctx, Descriptor.CommandName, () =>
     {
         AudioSessionInfo? session = AudioAppParameter.ResolveSessionOrReport(ctx, audio);
         if (session == null) return;
 
-        float step = AudioAppParameter.ResolveStepScalar(ctx);
+        float step = VolumeStep.Of(ctx, VolumeStep.AppDefault);
         float next = Math.Clamp(session.Volume - step, 0f, 1f);
         audio.SetSessionVolume(null, session.AppId, next);
         AudioDeviceParameter.ShowOverlay(ctx, $"{AudioAppParameter.NameOf(ctx, session, identity)} {AudioDeviceParameter.FormatVolume(next)}");
@@ -298,7 +262,7 @@ internal sealed class AudioAppSetMuteCommand(IAudioService audio, AppIdentityCac
         AudioAppParameter.SetMute(ctx, audio, identity, Descriptor.CommandName, AudioDeviceParameter.ResolveMuted(ctx));
 }
 
-internal sealed class AudioAppSetVolumeCommand(IAudioService audio, AppIdentityCache identity) : IPluginCommand
+internal sealed class AudioAppSetVolumeCommand(IAudioService audio, AppIdentityCache identity) : IParameterFormCommand
 {
     public CommandDescriptor Descriptor { get; } = new()
     {
@@ -309,20 +273,21 @@ internal sealed class AudioAppSetVolumeCommand(IAudioService audio, AppIdentityC
         ButtonLayout = AudioButtonLayouts.IconWithCaption(AudioButtonLayouts.VolumeSet, "Set App Volume"),
         Description = "Set one application to a fixed volume",
         HiddenFromMenu = true,
-        ParameterTemplate = "({appId},{percent})",
+        ParameterTemplate = "({appId},{options})",
         Parameters = AudioAppParameter.PercentParameters
     };
 
     public ButtonTargets SupportedTargets =>
         ButtonTargets.RotaryEncoder | ButtonTargets.SimpleButton | ButtonTargets.TouchButton;
 
+    public Task<ParameterForm?> GetForm(ParameterFormRequest request) => VolumeLevel.Form(request);
+
     public Task Execute(CommandContext ctx) => AudioDeviceParameter.Guard(ctx, Descriptor.CommandName, () =>
     {
         string? appId = AudioAppParameter.ResolveAppIdOrReport(ctx, audio);
         if (appId == null) return;
 
-        float target = Math.Clamp(
-            AudioAppParameter.ResolveInt(ctx, AudioAppParameter.DefaultPercent), 0, 100) / 100f;
+        float target = VolumeLevel.Scalar(ctx);
         audio.SetSessionVolume(null, appId, target);
         AudioSessionInfo? session = AudioAppParameter.FindSession(audio, appId);
         string name = session == null ? appId : AudioAppParameter.NameOf(ctx, session, identity);

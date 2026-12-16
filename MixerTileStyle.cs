@@ -57,11 +57,11 @@ internal readonly record struct MixerTileStyle(MixerTileLayout Layout, MixerTile
 {
     public static MixerTileStyle Default { get; } = new(MixerTileLayout.Top, MixerTileFont.Smooth);
 
-    /// <summary>The parameter placeholder of every command that shows tiles, in the order <see cref="FromParameters"/> reads them.</summary>
-    public const string ParameterTemplate = "({layout},{font},{transparent},{outlined},{scroll})";
+    /// <summary>The parameter placeholder of every command that opens a tile folder, in the order <see cref="FromParameters"/> and <see cref="FolderStep"/> read them.</summary>
+    public const string ParameterTemplate = "({layout},{font},{transparent},{outlined},{scroll},{options})";
 
     /// <summary>
-    /// The parameters of every command that shows tiles. All of them are optional in effect: a binding saved
+    /// The parameters of every command that opens a tile folder: the look, then the step of the folder's dial. All of them are optional in effect: a binding saved
     /// before they existed has none and gets the defaults.
     /// </summary>
     public static IReadOnlyList<CommandParameter> Parameters() =>
@@ -70,8 +70,13 @@ internal readonly record struct MixerTileStyle(MixerTileLayout Layout, MixerTile
         new CommandParameter("font", typeof(MixerTileFont)) { DefaultValue = nameof(MixerTileFont.Smooth) },
         new CommandParameter("transparent", typeof(bool)) { DefaultValue = "True" },
         new CommandParameter("outlined", typeof(bool)) { DefaultValue = "True" },
-        new CommandParameter("scroll", typeof(MixerTileScroll)) { DefaultValue = nameof(MixerTileScroll.All) }
+        new CommandParameter("scroll", typeof(MixerTileScroll)) { DefaultValue = nameof(MixerTileScroll.All) },
+        VolumeStep.Parameter
     ];
+
+    /// <summary>The volume step set on a folder command in percent, or null when the folder follows the plugin setting.</summary>
+    public static int? FolderStep(string[]? parameters) =>
+        VolumeStep.Read(parameters is { Length: > 5 } ? parameters[5] : null, legacyDefault: null);
 
     /// <summary>Reads layout and font from the command parameters, falling back to the default for anything missing or unknown.</summary>
     public static MixerTileStyle FromParameters(string[]? parameters)
