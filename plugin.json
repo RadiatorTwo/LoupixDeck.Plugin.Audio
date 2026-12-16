@@ -1,7 +1,7 @@
 {
   "id": "audio",
   "name": "Audio",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "sdkVersion": "1.39",
   "entryAssembly": "LoupixDeck.Plugin.Audio.dll",
   "platform": "All"
